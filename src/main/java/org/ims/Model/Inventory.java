@@ -39,7 +39,15 @@ public class Inventory {
         return onHandQuantity;
     }
 
-    public synchronized void reserveStock(int quantity) {
+    public int getReservedQuantity(){
+        return reservedQuantity;
+    }
+
+    public synchronized int getAvailableQuantity() {
+        return onHandQuantity - reservedQuantity;
+    }
+
+    public synchronized Reservation reserveStock(int quantity) {
         if (quantity <= 0) {
             throw new IllegalArgumentException(
                     "Quantity must be positive"
@@ -53,27 +61,45 @@ public class Inventory {
         }
 
         reservedQuantity += quantity;
+        return new Reservation(productId,warehouseId,UUID.randomUUID(),quantity);
     }
 
-    public synchronized int getAvailableQuantity() {
-        return onHandQuantity - reservedQuantity;
+    public synchronized void receiveStock(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException(
+                    "Quantity must be positive"
+            );
+        }
+
+        onHandQuantity = Math.addExact(
+                onHandQuantity, quantity
+        );
     }
 
-    public void recieveStock(int quantity) {
-        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be positive");
-        onHandQuantity+=quantity;
+    public synchronized void shipStock(Reservation reservation) {
+        if (reservation.getQuantity() <= 0) throw new IllegalArgumentException("Quantity must be positive");
+        if (reservation.getQuantity() > reservedQuantity) throw new IllegalArgumentException("Please reserve product quantity");
+        if(reservation.getProductId() != productId || reservation.getWarehouseId() != warehouseId) throw  new IllegalArgumentException("Invalid warehouse/product id");
+        reservation.shipOrder();
+        reservedQuantity -= reservation.getQuantity();
+        onHandQuantity -= reservation.getQuantity();
     }
 
-    public synchronized void shipStock(int quantity) {
-        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be positive");
-        if (quantity > reservedQuantity) throw new IllegalArgumentException("Please reserve product quantity");
-        reservedQuantity -= quantity;
-        onHandQuantity -= quantity;
-    }
+    public synchronized void cancelStock(Reservation reservation) {
+        if (reservation.getQuantity() <= 0) {
+            throw new IllegalArgumentException(
+                    "Quantity must be positive"
+            );
+        }
 
-    public void cancelStock(int quantity) {
-        if (quantity <= 0) throw new IllegalArgumentException("Quantity must be positive");
-        reservedQuantity -= quantity;
-        onHandQuantity+=quantity;
+        if (reservation.getQuantity() > reservedQuantity) {
+            throw new IllegalArgumentException(
+                    "Cannot cancel more than reserved quantity"
+            );
+        }
+        if(reservation.getProductId() != productId || reservation.getWarehouseId() != warehouseId) throw  new IllegalArgumentException("Invalid warehouse/product id");
+
+        reservation.cancel();
+        reservedQuantity -= reservation.getQuantity();
     }
 }
