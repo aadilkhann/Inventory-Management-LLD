@@ -1,35 +1,39 @@
 package org.ims.Model;
 
+import org.ims.Utils.Validate;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
 public class Product {
     private final UUID productId;
-    private String productName;
-    private BigDecimal productPrice;
+    // MISTAKE (old code): ProductCategory existed but was never attached to a Product (dead code).
+    private final ProductCategory category;
+    // volatile: setters can run on a different thread than readers.
+    private volatile String productName;
+    private volatile BigDecimal productPrice;
 
-
-    public Product(String productName, BigDecimal productPrice) {
+    public Product(String productName, BigDecimal productPrice, ProductCategory category) {
         this.productId = UUID.randomUUID();
-        if(validateProductName(productName)) this.productName = productName;
-        else throw  new IllegalArgumentException("Invalid product name");
-
-        if(validateProductPrice(productPrice)) this.productPrice = productPrice;
-        else throw  new IllegalArgumentException("Invalid product price");
+        this.category = Validate.requireNonNull(category, "category");
+        this.productName = Validate.requireNonBlank(productName, "productName");
+        this.productPrice = validatePrice(productPrice);
     }
 
     public void setProductName(String productName) {
-        if(validateProductName(productName)) this.productName = productName;
-        else throw  new IllegalArgumentException("Invalid product name");
+        this.productName = Validate.requireNonBlank(productName, "productName");
     }
 
     public void setProductPrice(BigDecimal productPrice) {
-        if(validateProductPrice(productPrice)) this.productPrice = productPrice;
-        else throw  new IllegalArgumentException("Invalid product price");
+        this.productPrice = validatePrice(productPrice);
     }
 
     public UUID getProductId() {
         return productId;
+    }
+
+    public ProductCategory getCategory() {
+        return category;
     }
 
     public String getProductName() {
@@ -40,12 +44,11 @@ public class Product {
         return productPrice;
     }
 
-    private boolean validateProductName(String productName) {
-        return productName != null && !productName.isBlank();
-    }
-
-    private boolean validateProductPrice(BigDecimal productPrice) {
-        return productPrice != null
-                && productPrice.compareTo(BigDecimal.ZERO) > 0;
+    // MISTAKE (old code): the validation was duplicated in the constructor and in each setter.
+    private static BigDecimal validatePrice(BigDecimal price) {
+        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Invalid product price");
+        }
+        return price;
     }
 }
